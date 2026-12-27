@@ -1,0 +1,5 @@
+<!-- Paper Style: {{title}}. Every mark is its own element with an id and a class, so you can animate it with CSS or JS. -->
+{{#style}}<style>
+{{css}}
+</style>
+{{/style}}{{svg}}

@@ -1,0 +1,28 @@
+.stage {
+  height: 100%;
+  position: relative;
+  width: 100%;
+}
+
+.output {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+/* Editor-only: never part of the artwork or an export. */
+.badge {
+  background: rgb(0 0 0 / 0.62);
+  border-radius: 6px;
+  bottom: 10px;
+  color: #ffffff;
+  font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  left: 10px;
+  padding: 6px 8px;
+  pointer-events: none;
+  position: absolute;
+}
+
+.heavy {
+  background: #b45309;
+}
