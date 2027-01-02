@@ -12,6 +12,14 @@ const asDots = (marks: Mark[]) => marks as DotMark[];
 const inside = (x: number, y: number, rect: ReturnType<typeof workingRect>) =>
   x >= rect.x - 1e-6 && x <= rect.x + rect.width + 1e-6 && y >= rect.y - 1e-6 && y <= rect.y + rect.height + 1e-6;
 
+describe("the Padding switch", () => {
+  it.each(["lines", "grid", "dots", "fibers"] as const)("draws the same %s with the switch off as with no padding", (type) => {
+    const padded = params({ padBottom: 120, padLeft: 80, padOn: false, padRight: 60, padTop: 100, type });
+    const bare = params({ padBottom: 0, padLeft: 0, padOn: true, padRight: 0, padTop: 0, type });
+    expect(buildMarks(padded, W, H)).toEqual(buildMarks(bare, W, H));
+  });
+});
+
 describe("Lines", () => {
   it.each([0, 45, 90, 180, -180, 37])("has exactly the line count at rotation %i, each line inside the sheet", (rotation) => {
     const p = params({ lineCount: 18, rotation, type: "lines" });

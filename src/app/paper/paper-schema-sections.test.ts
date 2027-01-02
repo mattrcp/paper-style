@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PAPER_ACTIONS, paperControlSections } from "./paper-schema-sections";
+import { PAPER_ACTIONS, PAPER_COPY_CONTROL, paperControlSections } from "./paper-schema-sections";
 import { PAPER_DEFAULTS, PAPER_LIMITS, PAPER_PRESETS, PAPER_TARGETS, type PaperParams } from "./paper-values";
 
 type Control = Readonly<Record<string, unknown>> & { target: string; type: string };
@@ -27,7 +27,7 @@ describe("paperControlSections", () => {
     const missing: string[] = [];
     for (const key of Object.keys(PAPER_TARGETS) as (keyof typeof PAPER_TARGETS)[]) {
       const control = byTarget(PAPER_TARGETS[key]);
-      if (key === "background" || key === "copyCode" || key === "includeBackground" || key === "presets") continue;
+      if (key === "background" || key === "copyCode" || key === "copyEdge" || key === "copyPattern" || key === "includeBackground" || key === "presets") continue;
       if (control.defaultValue !== PAPER_DEFAULTS[key]) missing.push(`${key}: ${String(control.defaultValue)} != ${String(PAPER_DEFAULTS[key])}`);
     }
     expect(missing).toEqual([]);
@@ -130,7 +130,31 @@ describe("paperControlSections", () => {
     }
   });
 
-  it("declares the eight presets, then Copy code, as actions", () => {
+  it("puts a Padding switch after Rotation and shows the four sliders only while it is on", () => {
+    const sheet = paperControlSections.find((s) => s.id === "sheet")!;
+    expect(Object.keys(sheet.controls)).toEqual(["rotation", "padOn", "padTop", "padRight", "padBottom", "padLeft"]);
+    expect(byTarget(PAPER_TARGETS.padOn)).toMatchObject({ defaultValue: true, label: "Padding", type: "switch" });
+    for (const key of ["padTop", "padRight", "padBottom", "padLeft"] as const) {
+      expect(byTarget(PAPER_TARGETS[key]).applicability, key).toEqual({ all: [{ equals: true, target: PAPER_TARGETS.padOn }], mode: "conditional" });
+    }
+  });
+
+  it("puts Copy pattern at the end of Pattern and Copy ripped edge at the end of Edge, shown only while the edge is ripped", () => {
+    const section = (id: string) => paperControlSections.find((s) => s.id === id)!;
+    expect((paperControlSections.map((s) => s.id) as string[]).includes("figma")).toBe(false);
+    expect(Object.keys(section("pattern").controls).at(-1)).toBe("copyPattern");
+    expect(Object.keys(section("edge").controls).at(-1)).toBe("copyEdge");
+    const pattern = byTarget(PAPER_TARGETS.copyPattern);
+    const edge = byTarget(PAPER_TARGETS.copyEdge);
+    expect(pattern).toMatchObject({ defaultValue: null, label: false, type: PAPER_COPY_CONTROL });
+    expect(edge).toMatchObject({ defaultValue: null, label: false, type: PAPER_COPY_CONTROL });
+    expect(pattern.applicability).toEqual({ mode: "always" });
+    expect(edge.applicability).toEqual({ all: [{ equals: true, target: PAPER_TARGETS.torn }], mode: "conditional" });
+    expect(String(pattern.description)).toMatch(/Figma/);
+    expect(String(edge.description)).toMatch(/Figma/);
+  });
+
+  it("declares the eight presets as actions", () => {
     const presets = byTarget(PAPER_TARGETS.presets) as Control & { actions: { label: string; value: string }[] };
     expect(presets.type).toBe("actions");
     expect(presets.actions.map((a) => a.label)).toEqual(["Blue Notebook", "Ruled", "Ripped Notebook", "Graph", "Blueprint", "Dot Canvas", "Kraft Fiber", "Handmade"]);
@@ -138,9 +162,12 @@ describe("paperControlSections", () => {
       PAPER_ACTIONS.blueNotebook, PAPER_ACTIONS.ruled, PAPER_ACTIONS.rippedNotebook, PAPER_ACTIONS.graph,
       PAPER_ACTIONS.blueprint, PAPER_ACTIONS.dotCanvas, PAPER_ACTIONS.kraftFiber, PAPER_ACTIONS.handmade,
     ] : []);
-    const copy = byTarget(PAPER_TARGETS.copyCode) as Control & { actions: unknown };
-    expect(copy.type).toBe("actions");
-    expect(copy.actions).toEqual([{ icon: "copy", label: "Copy code", value: PAPER_ACTIONS.copyCode }]);
-    expect(Object.keys(PAPER_ACTIONS).sort()).toEqual([...Object.keys(PAPER_PRESETS), "copyCode"].sort());
+    expect(Object.keys(PAPER_ACTIONS).sort()).toEqual(Object.keys(PAPER_PRESETS).sort());
+  });
+
+  it("keeps Copy code in the Code section, after the format and animation, as the same copy button", () => {
+    const code = paperControlSections.find((s) => s.id === "code")!;
+    expect(Object.keys(code.controls)).toEqual(["codeFormat", "codeAnimation", "copyCode"]);
+    expect(byTarget(PAPER_TARGETS.copyCode)).toMatchObject({ defaultValue: null, label: false, type: PAPER_COPY_CONTROL });
   });
 });

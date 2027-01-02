@@ -1,12 +1,11 @@
 // The control panel: one section per job. Count sliders can be typed past their visible end, up to the hard limits.
-import type { ToolcraftControlSchema } from "@/toolcraft/runtime";
+import { defineToolcraftCustomControlType, type ToolcraftControlSchema } from "@/toolcraft/runtime";
 
 import { PAPER_DEFAULTS as D, PAPER_LIMITS as L, PAPER_TARGETS as T } from "./paper-values";
 
 export const PAPER_ACTIONS = {
   blueNotebook: "paper.preset.blueNotebook",
   blueprint: "paper.preset.blueprint",
-  copyCode: "paper.copyCode",
   dotCanvas: "paper.preset.dotCanvas",
   graph: "paper.preset.graph",
   handmade: "paper.preset.handmade",
@@ -14,6 +13,9 @@ export const PAPER_ACTIONS = {
   rippedNotebook: "paper.preset.rippedNotebook",
   ruled: "paper.preset.ruled",
 } as const;
+
+/** The Copy buttons. Toolcraft's built-in Actions button cannot show "Copied", so they use a small control of our own. */
+export const PAPER_COPY_CONTROL = defineToolcraftCustomControlType("paperCopy");
 
 type Section = Readonly<{
   controls: Readonly<Record<string, ToolcraftControlSchema>>;
@@ -104,8 +106,18 @@ const hasPaper: Predicate = { equals: true, target: T.paperFill };
 const hasNoise: Predicate = { equals: true, target: T.grainOn };
 const hasGrain: Predicate = { greaterThan: 0, target: T.grain };
 const isTorn: Predicate = { equals: true, target: T.torn };
+const copyButton = (target: string, description: string): ToolcraftControlSchema => ({
+  applicability: always,
+  defaultValue: null,
+  description,
+  label: false,
+  target,
+  type: PAPER_COPY_CONTROL,
+});
 
-const sheetSize = "Lines, dots and fibers stay this far in from the sheet edge. The ripped edge is cut by the sheet, not by the padding.";
+const hasPadding: Predicate = { equals: true, target: T.padOn };
+
+const sheetSize = "Keeps lines, dots and fibers this far in from the sheet edge. Off keeps your four values for when you turn it back on. The ripped edge is cut by the sheet, not by the padding.";
 
 export const paperControlSections = [
   {
@@ -163,6 +175,10 @@ export const paperControlSections = [
       fiberSpread: when(slider(T.fiberSpread, "Spread", D.fiberSpread, L.fiberSpread[0], L.fiberSpread[1], 1, { description: "How far each fiber may turn from the sheet's angle, either way.", unit: "°" }), isFibers),
       fiberSeed: when(slider(T.fiberSeed, "Fiber seed", D.fiberSeed, L.fiberSeed[0], L.fiberSeed[1], 1, { description: "A different seed lays the fibers differently." }), isFibers),
       lineWeight: when(slider(T.lineWeight, "Line weight", D.lineWeight, L.lineWeight[0], 12, 0.25, { unit: "px" }), stroked),
+      copyPattern: copyButton(
+        T.copyPattern,
+        "Copies only the lines, grid, dots or fibers as SVG, with no paper and no noise. Paste it on a Figma canvas with Cmd+V: every line becomes a vector layer named after its id.",
+      ),
     },
     id: "pattern",
     title: "Pattern",
@@ -170,10 +186,11 @@ export const paperControlSections = [
   {
     controls: {
       rotation: slider(T.rotation, "Rotation", D.rotation, L.rotation[0], L.rotation[1], 1, { description: "0 draws horizontal lines, 90 draws vertical ones. The sheet itself does not turn.", unit: "°" }),
-      padTop: slider(T.padTop, "Padding top", D.padTop, L.padding[0], 600, 1, { description: sheetSize, unit: "px" }),
-      padRight: slider(T.padRight, "Padding right", D.padRight, L.padding[0], 600, 1, { unit: "px" }),
-      padBottom: slider(T.padBottom, "Padding bottom", D.padBottom, L.padding[0], 600, 1, { unit: "px" }),
-      padLeft: slider(T.padLeft, "Padding left", D.padLeft, L.padding[0], 600, 1, { unit: "px" }),
+      padOn: toggle(T.padOn, "Padding", D.padOn, sheetSize),
+      padTop: when(slider(T.padTop, "Padding top", D.padTop, L.padding[0], 600, 1, { unit: "px" }), hasPadding),
+      padRight: when(slider(T.padRight, "Padding right", D.padRight, L.padding[0], 600, 1, { unit: "px" }), hasPadding),
+      padBottom: when(slider(T.padBottom, "Padding bottom", D.padBottom, L.padding[0], 600, 1, { unit: "px" }), hasPadding),
+      padLeft: when(slider(T.padLeft, "Padding left", D.padLeft, L.padding[0], 600, 1, { unit: "px" }), hasPadding),
     },
     id: "sheet",
     title: "Sheet",
@@ -199,6 +216,13 @@ export const paperControlSections = [
       detail: when(slider(T.detail, "Jaggedness", D.detail, L.detail[0], L.detail[1], 1, { description: "Low is a few big rips, high is many small ones." }), isTorn),
       rimWidth: when(slider(T.rimWidth, "Rim", D.rimWidth, L.rimWidth[0], 40, 1, { description: "The lighter fringe along a ripped edge. 0 turns it off.", unit: "px" }), isTorn),
       edgeSeed: when(slider(T.edgeSeed, "Rip seed", D.edgeSeed, L.edgeSeed[0], L.edgeSeed[1], 1, { description: "A different seed rips the sheet differently." }), isTorn),
+      copyEdge: when(
+        copyButton(
+          T.copyEdge,
+          "Copies only the ripped paper shape as SVG: the outline in the paper color with the lighter rim under it. Paste it into Figma with Cmd+V. It lines up with Copy pattern.",
+        ),
+        isTorn,
+      ),
     },
     id: "edge",
     title: "Edge",
@@ -228,15 +252,7 @@ export const paperControlSections = [
         [["None", "none"], ["Fade in", "fade"], ["Draw in", "draw"]],
         "A starter animation in the copied code. Every line, dot or fiber is its own element, so you can restyle it. The downloaded SVG has none.",
       ),
-      copyCode: {
-        actions: [{ icon: "copy", label: "Copy code", value: PAPER_ACTIONS.copyCode }],
-        applicability: always,
-        defaultValue: null,
-        description: "Copies the sheet as an inline SVG with ids, classes and a staggered animation you can edit.",
-        label: false,
-        target: T.copyCode,
-        type: "actions",
-      },
+      copyCode: copyButton(T.copyCode, "Copies the sheet as an inline SVG with ids, classes and a staggered animation you can edit."),
     },
     id: "code",
     title: "Code",

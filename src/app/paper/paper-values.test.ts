@@ -53,7 +53,7 @@ describe("readPaperParams", () => {
 });
 
 describe("PAPER_PRESETS", () => {
-  const looks = Object.keys(T).filter((key) => key !== "codeFormat" && key !== "codeAnimation" && key !== "copyCode" && key !== "presets" && key !== "background" && key !== "includeBackground");
+  const looks = Object.keys(T).filter((key) => key !== "codeFormat" && key !== "codeAnimation" && key !== "copyCode" && key !== "copyEdge" && key !== "copyPattern" && key !== "presets" && key !== "background" && key !== "includeBackground");
   const names = ["blueNotebook", "ruled", "rippedNotebook", "graph", "blueprint", "dotCanvas", "kraftFiber", "handmade"] as const;
 
   it("has the eight looks", () => {
@@ -108,5 +108,24 @@ describe("the Noise switch", () => {
 
   it("is turned on by every preset", () => {
     for (const [name, values] of Object.entries(PAPER_PRESETS)) expect(values["grain.on"], name).toBe(true);
+  });
+});
+
+describe("the Padding switch", () => {
+  it("has its own target, is on by default, and falls back to on when missing or invalid", () => {
+    expect(T.padOn).toBe("sheet.padOn");
+    expect(PAPER_DEFAULTS.padOn).toBe(true);
+    expect(readPaperParams({}).padOn).toBe(true);
+    expect(readPaperParams({ "sheet.padOn": false }).padOn).toBe(false);
+    expect(readPaperParams({ "sheet.padOn": 0 }).padOn).toBe(true);
+  });
+
+  it("keeps the four paddings while the switch is off, so switching back on restores them", () => {
+    const p = readPaperParams({ "sheet.padBottom": 50, "sheet.padLeft": 60, "sheet.padOn": false, "sheet.padRight": 40, "sheet.padTop": 30 });
+    expect([p.padTop, p.padRight, p.padBottom, p.padLeft, p.padOn]).toEqual([30, 40, 50, 60, false]);
+  });
+
+  it("is turned on by every preset", () => {
+    for (const [name, values] of Object.entries(PAPER_PRESETS)) expect(values["sheet.padOn"], name).toBe(true);
   });
 });

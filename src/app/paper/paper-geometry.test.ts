@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clipLineToRect, fmt, perpendicularExtent, polygonPath, seededRandom, valueNoise1d, workingRect } from "./paper-geometry";
+import { clipLineToRect, effectivePadding, fmt, perpendicularExtent, polygonPath, seededRandom, valueNoise1d, workingRect } from "./paper-geometry";
 import { PAPER_DEFAULTS, type PaperParams } from "./paper-values";
 
 const params = (over: Partial<PaperParams>): PaperParams => ({ ...PAPER_DEFAULTS, ...over });
@@ -9,6 +9,11 @@ describe("workingRect", () => {
   it("insets the frame by the padding", () => {
     const rect = workingRect(params({ padBottom: 100, padLeft: 100, padRight: 100, padTop: 100 }), 2000, 1300);
     expect(rect).toEqual({ height: 1100, width: 1800, x: 100, y: 100 });
+  });
+
+  it("ignores all four paddings while the Padding switch is off", () => {
+    const rect = workingRect(params({ padBottom: 100, padLeft: 100, padOn: false, padRight: 100, padTop: 100 }), 2000, 1300);
+    expect(rect).toEqual({ height: 1300, width: 2000, x: 0, y: 0 });
   });
 
   it("is the whole frame with no padding", () => {
@@ -22,6 +27,16 @@ describe("workingRect", () => {
     expect(rect.width).toBeGreaterThanOrEqual(2);
     expect(rect.y + rect.height).toBeLessThanOrEqual(1300 + 1e-9);
     expect(rect.x + rect.width).toBeLessThanOrEqual(2000 + 1e-9);
+  });
+});
+
+describe("effectivePadding", () => {
+  const padded = { padBottom: 30, padLeft: 40, padRight: 20, padTop: 10 };
+  it("is the four paddings while the switch is on", () => {
+    expect(effectivePadding(params({ ...padded, padOn: true }))).toEqual({ bottom: 30, left: 40, right: 20, top: 10 });
+  });
+  it("is zero on every side while the switch is off", () => {
+    expect(effectivePadding(params({ ...padded, padOn: false }))).toEqual({ bottom: 0, left: 0, right: 0, top: 0 });
   });
 });
 

@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { handlePaperAction } from "./paper-actions";
 import { PAPER_ACTIONS } from "./paper-schema-sections";
-import { PAPER_CANVAS, PAPER_DEFAULTS, PAPER_PRESETS, PAPER_TARGETS, type PaperPresetName } from "./paper-values";
+import { PAPER_CANVAS, PAPER_PRESETS, PAPER_TARGETS, type PaperPresetName } from "./paper-values";
 
 type Applied = { history?: string; historyGroup?: string; label?: string; type: string; values: Record<string, unknown> };
 
@@ -30,8 +30,6 @@ const run = (value: string, state?: unknown) => {
   return { ...ctx, result };
 };
 
-afterEach(() => vi.unstubAllGlobals());
-
 describe("handlePaperAction presets", () => {
   it.each(Object.keys(PAPER_PRESETS) as PaperPresetName[])("%s writes its whole look in one undo step", (name) => {
     const { dispatched } = run(PAPER_ACTIONS[name]);
@@ -55,68 +53,12 @@ describe("handlePaperAction presets", () => {
     expect(dispatched).toEqual([]);
     expect(result).toBeUndefined();
   });
-});
 
-describe("handlePaperAction copyCode", () => {
-  it("copies the sheet for the current state once", async () => {
-    const writeText = vi.fn(async () => undefined);
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
-    const { result, feedback } = run(PAPER_ACTIONS.copyCode);
-    await result;
-    expect(writeText).toHaveBeenCalledTimes(1);
-    const text = (writeText.mock.calls[0] as unknown as [string])[0];
-    expect(text).toContain('id="line-01"');
-    expect(text).toContain('id="line-19"');
-    expect(text).not.toContain('id="line-20"');
-    expect(text).toContain('viewBox="0 0 2000 1300"');
-    expect(feedback).toEqual([]);
-  });
-
-  it("follows the stored controls: grid, React and no animation", async () => {
-    const writeText = vi.fn(async () => undefined);
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
-    const state = baseState({
-      [PAPER_TARGETS.codeAnimation]: "none",
-      [PAPER_TARGETS.codeFormat]: "react",
-      [PAPER_TARGETS.columns]: 4,
-      [PAPER_TARGETS.squareSpacing]: false,
-      [PAPER_TARGETS.rows]: 3,
-      [PAPER_TARGETS.type]: "grid",
-    });
-    await run(PAPER_ACTIONS.copyCode, state).result;
-    const text = (writeText.mock.calls[0] as unknown as [string])[0];
-    expect(text).toContain("export function PaperSheet()");
-    expect(text).toContain('id="col-04"');
-    expect(text).toContain('id="row-03"');
-    expect(text).not.toContain('id="col-05"');
-    expect(text).not.toContain("@keyframes");
-  });
-
-  it("uses the canvas size, not the default, for the viewBox", async () => {
-    const writeText = vi.fn(async () => undefined);
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
-    const state = { canvas: { size: { height: 600, unit: "px", width: 800 } }, values: {} };
-    await run(PAPER_ACTIONS.copyCode, state).result;
-    expect((writeText.mock.calls[0] as unknown as [string])[0]).toContain('viewBox="0 0 800 600"');
-  });
-
-  it("tells the user when the clipboard refuses", async () => {
-    vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn(async () => { throw new Error("denied"); }) } });
-    const { result, feedback } = run(PAPER_ACTIONS.copyCode);
-    await result;
-    expect(feedback).toHaveLength(1);
-    expect(feedback[0]!.code).toBe("code-copy-failed");
-    expect(feedback[0]!.message.length).toBeGreaterThan(10);
-  });
-
-  it("tells the user when there is no clipboard at all", async () => {
-    vi.stubGlobal("navigator", {});
-    const { result, feedback } = run(PAPER_ACTIONS.copyCode);
-    await result;
-    expect(feedback.map((f) => f.code)).toEqual(["code-copy-failed"]);
-  });
-
-  it("keeps the default look when the stored values are missing", () => {
-    expect(PAPER_DEFAULTS.lineCount).toBe(19);
+  it("does not handle the copy buttons: they are their own control and copy for themselves", () => {
+    for (const value of ["paper.copyCode", "paper.copyPattern", "paper.copyEdge"]) {
+      const { dispatched, result } = run(value);
+      expect(dispatched, value).toEqual([]);
+      expect(result, value).toBeUndefined();
+    }
   });
 });

@@ -6,16 +6,23 @@ export type Rect = Readonly<{ height: number; width: number; x: number; y: numbe
 
 const MIN_SPAN = 2;
 
+/** The four paddings that are applied: the typed values while the Padding switch is on, zero on every side while it is off. */
+export function effectivePadding(params: PaperParams): Readonly<{ bottom: number; left: number; right: number; top: number }> {
+  if (!params.padOn) return { bottom: 0, left: 0, right: 0, top: 0 };
+  return { bottom: params.padBottom, left: params.padLeft, right: params.padRight, top: params.padTop };
+}
+
 /** The area the pattern lives in: the sheet inset by its four paddings, never smaller than 2 px a side. */
 export function workingRect(params: PaperParams, width: number, height: number): Rect {
+  const padding = effectivePadding(params);
   const fit = (before: number, after: number, span: number): [number, number] => {
     const room = Math.max(0, span - MIN_SPAN);
     const total = before + after;
     const scale = total > room && total > 0 ? room / total : 1;
     return [before * scale, after * scale];
   };
-  const [left, right] = fit(params.padLeft, params.padRight, width);
-  const [top, bottom] = fit(params.padTop, params.padBottom, height);
+  const [left, right] = fit(padding.left, padding.right, width);
+  const [top, bottom] = fit(padding.top, padding.bottom, height);
   return { height: height - top - bottom, width: width - left - right, x: left, y: top };
 }
 

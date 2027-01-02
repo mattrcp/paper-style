@@ -17,6 +17,14 @@ const byId = (nodes: readonly SvgNode[], id: string) => flatten(nodes).find((n) 
 const named = (nodes: readonly SvgNode[], name: string) => flatten(nodes).filter((n) => n.name === name);
 const torn = { torn: true, tornBottom: true, tornLeft: true, tornRight: true, tornTop: true } as const;
 
+describe("the Padding switch in the SVG", () => {
+  it("reports the padding that is applied: the four values while on, zeros while off", () => {
+    const padded = { padBottom: 20, padLeft: 40, padRight: 30, padTop: 10, type: "lines" as const };
+    expect(byId(build({ ...padded }), "paper-lines")!.attrs["data-padding"]).toBe("10 30 20 40");
+    expect(byId(build({ ...padded, padOn: false }), "paper-lines")!.attrs["data-padding"]).toBe("0 0 0 0");
+  });
+});
+
 describe("Lines", () => {
   it("makes one g#paper-lines holding one line per line, each with its own id, class, index and style", () => {
     const nodes = build({ lineCount: 18, type: "lines" });

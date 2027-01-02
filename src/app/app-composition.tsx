@@ -3,10 +3,13 @@ import { composeToolcraftApp } from "@/toolcraft/runtime/react";
 import { appSchema } from "./app-schema";
 import { handlePaperAction } from "./paper/paper-actions";
 import { PaperCanvas } from "./paper/paper-canvas";
+import { PaperCopyControl } from "./paper/paper-copy-control";
 import { paperRasterFrameRenderer, paperVectorFrameRenderer } from "./paper/paper-export";
+import { PAPER_COPY_CONTROL } from "./paper/paper-schema-sections";
 
 export const appComposition = composeToolcraftApp(appSchema, {
   actions: { onPanelAction: handlePaperAction },
+  controls: { renderers: { [PAPER_COPY_CONTROL]: PaperCopyControl } },
   scene: {
     canvasContent: <PaperCanvas />,
     rasterFrameRenderer: paperRasterFrameRenderer,

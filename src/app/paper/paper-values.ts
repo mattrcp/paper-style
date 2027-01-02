@@ -15,6 +15,8 @@ export const PAPER_TARGETS = {
   codeFormat: "code.format",
   columns: "pattern.columns",
   copyCode: "code.copy",
+  copyEdge: "edge.copy",
+  copyPattern: "pattern.copy",
   detail: "edge.detail",
   dotColumns: "pattern.dotColumns",
   dotRows: "pattern.dotRows",
@@ -36,6 +38,7 @@ export const PAPER_TARGETS = {
   lineWeight: "pattern.lineWeight",
   padBottom: "sheet.padBottom",
   padLeft: "sheet.padLeft",
+  padOn: "sheet.padOn",
   padRight: "sheet.padRight",
   padTop: "sheet.padTop",
   paperColor: "color.paper",
@@ -103,6 +106,7 @@ export type PaperParams = Readonly<{
   lineWeight: number; // px at canvas size
   padBottom: number;
   padLeft: number;
+  padOn: boolean; // the Padding switch: off keeps the four paddings but applies none of them
   padRight: number;
   padTop: number;
   paperColor: string;
@@ -145,6 +149,7 @@ export const PAPER_DEFAULTS: PaperParams = {
   lineWeight: 3,
   padBottom: 0,
   padLeft: 0,
+  padOn: true,
   padRight: 0,
   padTop: 0,
   paperColor: "#398CF4",
@@ -195,6 +200,7 @@ const SPEC: Record<keyof PaperParams, Kind> = {
   lineWeight: number(L.lineWeight, false),
   padBottom: number(L.padding),
   padLeft: number(L.padding),
+  padOn: { kind: "boolean" },
   padRight: number(L.padding),
   padTop: number(L.padding),
   paperColor: { kind: "color" },

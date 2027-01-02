@@ -1,6 +1,6 @@
 // The sheet as a plain tree of SVG nodes: one element per line, dot or fiber, each with its own id for animating.
 // The runtime's vector renderer and the Copy code builder both turn this tree into real SVG, so they cannot disagree.
-import { fmt, polygonPath } from "./paper-geometry";
+import { effectivePadding, fmt, polygonPath } from "./paper-geometry";
 import { quadraticPath, type DotMark, type FiberMark, type LineMark } from "./paper-marks";
 import { grainSigma, mixToWhite, noiseAmount, type Sheet } from "./paper-sheet";
 import type { PaperParams } from "./paper-values";
@@ -43,10 +43,11 @@ function lineNode(mark: LineMark, params: PaperParams, ox: number, oy: number): 
 }
 
 function patternAttrs(params: PaperParams, id: string, count: number): Record<string, string> {
+  const applied = effectivePadding(params);
   return {
     class: "paper-group",
     "data-count": String(count),
-    "data-padding": `${params.padTop} ${params.padRight} ${params.padBottom} ${params.padLeft}`,
+    "data-padding": `${applied.top} ${applied.right} ${applied.bottom} ${applied.left}`,
     "data-rotation": String(params.rotation),
     "data-type": params.type,
     id,
@@ -86,6 +87,28 @@ function patternNodes(sheet: Sheet, params: PaperParams, ox: number, oy: number)
   ];
 }
 
+/** The paper shape: the lighter rim under the outline when there is a rim, then the outline in the paper color. */
+function paperNodes(sheet: Sheet, params: PaperParams, ox: number, oy: number): SvgNode[] {
+  const out: SvgNode[] = [];
+  if (sheet.outline.rim) out.push(node("path", { d: polygonPath(sheet.outline.rim, ox, oy), fill: mixToWhite(params.paperColor, 0.35), id: "paper-rim" }));
+  out.push(node("path", { d: polygonPath(sheet.outline.polygon, ox, oy), fill: params.paperColor, id: "paper-sheet" }));
+  return out;
+}
+
+const clipDefs = (sheet: Sheet, ox: number, oy: number): SvgNode => node("clipPath", { id: "paper-clip" }, [node("path", { d: polygonPath(sheet.outline.polygon, ox, oy) })]);
+
+/** Just the paper shape, whatever the Paper fill switch says: no marks, no noise, no clip. Used by Copy ripped edge. */
+export function buildPaperShapeNodes(sheet: Sheet, params: PaperParams, originX: number, originY: number): SvgNode[] {
+  return paperNodes(sheet, params, originX, originY);
+}
+
+/** Just the marks, cut to the ripped edge when there is one: no paper, no noise, whatever the Paper fill switch says. Used by Copy pattern. */
+export function buildPatternOnlyNodes(sheet: Sheet, params: PaperParams, originX: number, originY: number): SvgNode[] {
+  const marks = patternNodes(sheet, params, originX, originY);
+  if (!sheet.outline.torn) return marks;
+  return [node("defs", {}, [clipDefs(sheet, originX, originY)]), node("g", { "clip-path": "url(#paper-clip)", id: "paper-content" }, marks)];
+}
+
 /** The whole sheet at (originX, originY): defs, rim, paper, grain, then the marks (inside the clip group when torn). */
 export function buildSvgNodes(sheet: Sheet, params: PaperParams, originX: number, originY: number): SvgNode[] {
   const torn = sheet.outline.torn;
@@ -93,14 +116,11 @@ export function buildSvgNodes(sheet: Sheet, params: PaperParams, originX: number
   const out: SvgNode[] = [];
 
   const defs: SvgNode[] = [];
-  if (torn) defs.push(node("clipPath", { id: "paper-clip" }, [node("path", { d: polygonPath(sheet.outline.polygon, originX, originY) })]));
+  if (torn) defs.push(clipDefs(sheet, originX, originY));
   if (grain) defs.push(grainFilter(params));
   if (defs.length > 0) out.push(node("defs", {}, defs));
 
-  if (params.paperFill) {
-    if (sheet.outline.rim) out.push(node("path", { d: polygonPath(sheet.outline.rim, originX, originY), fill: mixToWhite(params.paperColor, 0.35), id: "paper-rim" }));
-    out.push(node("path", { d: polygonPath(sheet.outline.polygon, originX, originY), fill: params.paperColor, id: "paper-sheet" }));
-  }
+  if (params.paperFill) out.push(...paperNodes(sheet, params, originX, originY));
 
   const content: SvgNode[] = [];
   if (grain) {
